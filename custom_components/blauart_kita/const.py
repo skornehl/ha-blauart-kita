@@ -19,6 +19,11 @@ DEFAULT_SCAN_INTERVAL_SECONDS = 6 * 60 * 60  # 6h - the menu/plan changes at
 # most a few times a day (new month unlocked, occasional edits), no need to
 # poll more aggressively than that.
 
+# After a failed poll, try again this soon instead of waiting the full
+# interval: a short outage (e.g. the router reconnecting at night) would
+# otherwise leave every day unavailable for up to 6 hours.
+RETRY_INTERVAL_SECONDS = 10 * 60
+
 # The portal shows exactly three tabs: previous, current, and next calendar
 # month relative to whenever it's loaded - not configurable, just how the
 # site itself works (see BlauArtClient.async_get_plan).

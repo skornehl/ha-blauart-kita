@@ -117,3 +117,30 @@ async def test_switch_failure_notifies_and_reverts(
     [note] = notifications
     assert note["notification_id"] == "blauart_kita_sync_failed_" + f"{entry.entry_id}_day_0"
     assert "connection reset" in note["message"]
+
+
+async def test_failed_poll_retries_soon(hass: HomeAssistant, portal: FakePortal, freezer) -> None:
+    """After a failed poll the next one comes in 10 minutes, not 6 hours."""
+    entry = make_entry()
+    await setup(hass, entry)
+    sensor = "sensor.max_mustermann_today"
+    assert hass.states.get(sensor).state != "unavailable"
+
+    portal.fetch_mock.side_effect = BlauArtApiError("Could not load portal page: HTTP 502")
+    freezer.tick(timedelta(hours=6, seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor).state == "unavailable"
+
+    portal.fetch_mock.side_effect = portal.fetch
+    freezer.tick(timedelta(minutes=10, seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor).state != "unavailable"
+
+    # Back to the normal interval: nothing is fetched 10 minutes later.
+    fetches = portal.fetch_mock.await_count
+    freezer.tick(timedelta(minutes=10, seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert portal.fetch_mock.await_count == fetches
