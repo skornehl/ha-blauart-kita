@@ -22,6 +22,7 @@ from .const import (
     DEFAULT_AUTO_DEREGISTER,
     DEFAULT_SCAN_INTERVAL_SECONDS,
     DOMAIN,
+    RETRY_INTERVAL_SECONDS,
     STORAGE_VERSION,
 )
 
@@ -101,6 +102,20 @@ class BlauArtCoordinator(DataUpdateCoordinator[dict[date_type, BlauArtDay]]):
             raise UpdateFailed(f"Portal nicht erreichbar: {err}") from err
 
     async def _async_update_data(self) -> dict[date_type, BlauArtDay]:
+        """Poll, and after a failure poll again in RETRY_INTERVAL_SECONDS.
+
+        The coordinator schedules the next refresh from update_interval
+        right after this returns or raises, so setting it here is enough.
+        """
+        try:
+            data = await self._async_poll()
+        except Exception:
+            self.update_interval = timedelta(seconds=RETRY_INTERVAL_SECONDS)
+            raise
+        self.update_interval = timedelta(seconds=DEFAULT_SCAN_INTERVAL_SECONDS)
+        return data
+
+    async def _async_poll(self) -> dict[date_type, BlauArtDay]:
         plan = await self._async_fetch_plan()
         plan = await self._async_handle_new_days(plan)
         self.customer_name = plan["customer_name"]
