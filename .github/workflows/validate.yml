@@ -44,16 +44,18 @@ jobs:
             phcc: "0.13.305"
             python: "3.13"
           # Newest pytest-homeassistant-custom-component release when this was set.
+          # It patches habluetooth.util.recover_adapter, which 10 no longer has.
           - ha: "2026.10.4"
             phcc: "0.13.375"
             python: "3.14"
+            pins: "'habluetooth<10'"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       # Each pytest-homeassistant-custom-component release pins one Home Assistant version.
-      - run: pip install "pytest-homeassistant-custom-component==${{ matrix.phcc }}"
+      - run: pip install "pytest-homeassistant-custom-component==${{ matrix.phcc }}" ${{ matrix.pins }}
       # Coverage report in the log; the floor keeps it from dropping unnoticed.
       - run: >-
           pytest -q tests
